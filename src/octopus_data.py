@@ -1,7 +1,10 @@
-import httpx
-from datetime import datetime
-from typing import Literal
+import time
+from datetime import UTC, datetime
 from http import HTTPStatus
+from typing import Literal
+from urllib.parse import parse_qs, urlparse
+
+import httpx
 
 """
 https://agilebuddy.uk/tools/region-finder
@@ -81,10 +84,36 @@ class OctopusAPI:
             )
             match response.status_code:
                 case HTTPStatus.OK:
-                    return response.json()
+                    body = response.json()
+                    yield body
+                    while url := body.get("next"):
+                        time.sleep(0.1)
+                        params = parse_qs(urlparse(url).query)
+                        response = client.get(url, params=params)
+                        try:
+                            body = response.json()
+                            yield body
+                        except:
+                            print(response)
+                            return
 
 
 if __name__ == "__main__":
+    import polars as pl
+    import tqdm
+
     api = OctopusAPI()
-    print(api.products())
-    print(api.prices("AGILE-FLEX-22-11-25"))
+    data = []
+    for body in tqdm.tqdm(
+        api.prices(
+            "AGILE-FLEX-22-11-25",
+            period_from=datetime(2024, 1, 1, tzinfo=UTC),
+            period_to=datetime(2025, 1, 1, tzinfo=UTC),
+        )
+    ):
+        data.extend(body["results"])
+        print(len(data), end="\r")
+
+    df = pl.LazyFrame(data)
+    df.sink_parquet("outputs/output.parquet")
+    df.sink_csv("outputs/output.csv")
