@@ -1,0 +1,17 @@
+[project]
+name = "octopus-data-py"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "polars>=1.39.3",
+    "ruff>=0.15.10",
+    "tqdm>=4.67.3",
+]
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["I"]
